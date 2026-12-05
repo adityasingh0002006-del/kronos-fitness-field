@@ -32,22 +32,17 @@ export default function AdminLoginPage() {
       const cleanId = adminId.trim().toLowerCase();
       const cleanPass = password.trim();
 
-      // Demo credentials check: admin / kronos2026
       if (cleanId === "admin" && cleanPass === "kronos2026") {
         if (typeof window !== "undefined") {
           localStorage.setItem("kronos_staff_auth", "true");
-          localStorage.setItem("kronos_staff_user", "Command Staff // Admin");
+          localStorage.setItem("kronos_staff_user", "Owner // Command Admin");
         }
-        if (typeof window !== "undefined") {
-          window.location.href = "/admin";
-        } else {
-          router.push("/admin");
-        }
+        router.push("/admin");
       } else {
         setError("Access Denied. Unauthorized Personnel.");
         setLoading(false);
       }
-    }, 450);
+    }, 350);
   };
 
   const handleFillDemo = () => {
@@ -57,69 +52,63 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070709] text-[#f3f4f6] flex flex-col justify-between relative overflow-hidden bg-tactical-grid selection:bg-[#dc2626] selection:text-white">
-      {/* Tactical Ambient Glow Elements - Crimson Red */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-72 bg-[#dc2626]/10 blur-[130px] pointer-events-none" />
-      <div className="absolute -bottom-20 -right-20 w-80 h-80 bg-[#dc2626]/15 blur-[150px] pointer-events-none" />
+    <div className="min-h-screen bg-[#050506] text-[#f5f3ee] flex flex-col justify-between relative overflow-hidden bg-tactical-grid selection:bg-[#d4af37] selection:text-black">
+      {/* 24K Gold Ambient Glow Elements */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-72 bg-[#d4af37]/12 blur-[140px] pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-[#b38728]/15 blur-[150px] pointer-events-none" />
 
       {/* Top Header Bar */}
-      <header className="border-b border-zinc-800/80 bg-[#0c0c0f]/90 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between z-10">
+      <header className="border-b border-[#d4af37]/25 bg-[#09090b]/90 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between z-10">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-zinc-400 hover:text-[#ef4444] transition-colors group font-mono text-xs uppercase tracking-wider"
+          className="flex items-center gap-2.5 text-[#9d9587] hover:text-[#f5d061] transition-colors group font-mono text-xs uppercase tracking-wider"
           id="staff-back-to-base-top"
         >
-          <div className="w-7 h-7 bg-zinc-900 border border-zinc-700 group-hover:border-[#ef4444] flex items-center justify-center transition-colors">
+          <div className="w-7 h-7 bg-[#121216] border border-[#d4af37]/35 group-hover:border-[#f5d061] flex items-center justify-center transition-colors">
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
           </div>
           <span>&larr; Back to Base (Home)</span>
         </Link>
 
-        <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-400">
-          <span className="w-2 h-2 rounded-full bg-[#ef4444] animate-ping" />
-          <span className="text-[#ef4444] font-bold">STAFF COMMAND CLEARANCE</span>
-          <span className="hidden sm:inline text-zinc-600">{"//"}</span>
-          <span className="hidden sm:inline">RESTRICTED ZONE</span>
+        <div className="flex items-center gap-2 font-mono text-[11px] text-[#9d9587]">
+          <span className="w-2 h-2 rounded-full bg-[#f5d061] animate-ping" />
+          <span className="text-[#f5d061] font-bold">OWNER COMMAND CLEARANCE</span>
+          <span className="hidden sm:inline text-[#6e675c]">{"//"}</span>
+          <span className="hidden sm:inline">n8n AUTOMATION ENABLED</span>
         </div>
       </header>
 
-      {/* Center Industrial Command Card */}
+      {/* Center 3D Gold & Black Command Card */}
       <main className="flex-1 flex items-center justify-center px-4 py-12 sm:py-16 relative z-10">
         <div className="w-full max-w-md">
-          {/* Card Container with Crimson-Red Border */}
-          <div className="relative bg-[#0c0c0f] border-2 border-[#dc2626] shadow-[0_0_45px_rgba(220,38,38,0.25)] clip-chamfer overflow-hidden">
-            {/* Top Crimson Hazard Stripes */}
-            <div className="h-2 w-full hazard-stripes-crimson" />
+          <div className="relative card-3d-gold border-2 border-[#d4af37]/60 box-glow-gold clip-chamfer overflow-hidden">
+            <div className="h-2 w-full hazard-stripes" />
 
-            {/* Card Header */}
-            <div className="p-6 sm:p-8 pb-4 text-center border-b border-zinc-800/80 bg-[#140e0e]/50">
-              {/* Shield Alert Icon in Crimson Hex Badge */}
-              <div className="w-16 h-16 mx-auto mb-4 bg-[#1b1010] border-2 border-[#dc2626] flex items-center justify-center clip-chamfer shadow-[0_0_25px_rgba(220,38,38,0.35)] group">
-                <ShieldAlert className="w-8 h-8 text-[#ef4444] transform group-hover:scale-110 transition-transform duration-300" />
+            <div className="p-6 sm:p-8 pb-5 text-center border-b border-[#d4af37]/20 bg-[#0d0c09]/80">
+              <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-[#231d11] to-[#0a0a0c] border-2 border-[#d4af37] flex items-center justify-center clip-chamfer shadow-[0_0_25px_rgba(212,175,55,0.35)]">
+                <ShieldAlert className="w-8 h-8 text-[#f5d061]" />
               </div>
 
-              <div className="inline-block px-2.5 py-0.5 mb-2 bg-[#dc2626]/15 border border-[#dc2626]/50 text-[#ef4444] text-[10px] font-mono font-bold uppercase tracking-widest">
-                LEVEL 4 CLEARANCE // RESTRICTED ACCESS
+              <div className="inline-block px-2.5 py-0.5 mb-2 bg-[#d4af37]/15 border border-[#d4af37]/45 text-[#f5d061] text-[10px] font-mono font-bold uppercase tracking-widest">
+                OWNER CLEARANCE // RESTRICTED ACCESS
               </div>
 
-              <h1 className="font-bebas text-3xl sm:text-4xl tracking-wider text-white">
-                STAFF COMMAND LOGIN
+              <h1 className="font-bebas text-3xl sm:text-4xl tracking-wider text-[#f5f3ee]">
+                OWNER <span className="text-gold-metallic">COMMAND LOGIN</span>
               </h1>
 
-              <p className="text-zinc-400 text-xs sm:text-sm font-mono mt-1">
-                Owner and operational staff clearance gateway.
+              <p className="text-[#9d9587] text-xs sm:text-sm font-mono mt-1">
+                KRONOS Fitness Field &amp; n8n Automation Control Gateway.
               </p>
             </div>
 
-            {/* Form Section */}
             <div className="p-6 sm:p-8 pt-6">
-              {/* Error Toast / Alert */}
               {error && (
                 <div
-                  className="mb-6 p-3.5 bg-[#ef4444]/20 border-2 border-[#ef4444] text-[#ef4444] flex items-center gap-3 animate-shake shadow-[0_0_20px_rgba(239,68,68,0.35)]"
+                  className="mb-6 p-3.5 bg-red-950/50 border border-red-500/60 text-red-300 flex items-center gap-3"
                   role="alert"
                 >
-                  <AlertOctagon className="w-5 h-5 shrink-0" />
+                  <AlertOctagon className="w-5 h-5 shrink-0 text-red-400" />
                   <div className="text-xs font-mono font-bold tracking-wide">
                     {error}
                   </div>
@@ -127,38 +116,34 @@ export default function AdminLoginPage() {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-5">
-                {/* Admin ID Input */}
                 <div>
-                  <label className="block text-xs font-mono font-bold text-zinc-300 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <label className="block text-xs font-mono font-bold text-[#e7e2d8] uppercase tracking-wider mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-[#ef4444]" />
-                      Admin ID / Callsign
+                      <UserCheck className="w-3.5 h-3.5 text-[#d4af37]" />
+                      Owner ID / Callsign
                     </span>
-                    <span className="text-[10px] text-zinc-500 font-normal">
+                    <span className="text-[10px] text-[#9d9587] font-normal">
                       DEMO: admin
                     </span>
                   </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      required
-                      value={adminId}
-                      onChange={(e) => setAdminId(e.target.value)}
-                      placeholder="admin"
-                      className="w-full bg-[#141419] border-2 border-zinc-700 focus:border-[#dc2626] focus:bg-[#181515] text-white px-4 py-3 font-mono text-sm tracking-wide placeholder-zinc-600 outline-none transition-all shadow-inner"
-                      id="admin-id-input"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={adminId}
+                    onChange={(e) => setAdminId(e.target.value)}
+                    placeholder="admin"
+                    className="w-full bg-[#09090c] border border-[#d4af37]/30 focus:border-[#f5d061] text-[#f5f3ee] px-4 py-3 font-mono text-sm tracking-wide placeholder-[#6e675c] outline-none transition-all"
+                    id="admin-id-input"
+                  />
                 </div>
 
-                {/* Secret Key / Password Input */}
                 <div>
-                  <label className="block text-xs font-mono font-bold text-zinc-300 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <label className="block text-xs font-mono font-bold text-[#e7e2d8] uppercase tracking-wider mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <KeyRound className="w-3.5 h-3.5 text-[#ef4444]" />
+                      <KeyRound className="w-3.5 h-3.5 text-[#d4af37]" />
                       Secret Key / Password
                     </span>
-                    <span className="text-[10px] text-zinc-500 font-normal">
+                    <span className="text-[10px] text-[#9d9587] font-normal">
                       DEMO: kronos2026
                     </span>
                   </label>
@@ -169,88 +154,66 @@ export default function AdminLoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="kronos2026"
-                      className="w-full bg-[#141419] border-2 border-zinc-700 focus:border-[#dc2626] focus:bg-[#181515] text-white px-4 py-3 font-mono text-sm tracking-wide placeholder-zinc-600 outline-none transition-all pr-12 shadow-inner"
+                      className="w-full bg-[#09090c] border border-[#d4af37]/30 focus:border-[#f5d061] text-[#f5f3ee] px-4 py-3 font-mono text-sm tracking-wide placeholder-[#6e675c] outline-none transition-all pr-12"
                       id="admin-password-input"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-[#ef4444] transition-colors p-1"
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#9d9587] hover:text-[#f5d061] transition-colors p-1 cursor-pointer"
                       aria-label={showPassword ? "Hide secret key" : "Show secret key"}
                     >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
 
-                {/* Submit Action Button */}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3.5 px-4 bg-[#dc2626] hover:bg-[#ef4444] active:scale-[0.99] text-white font-bebas text-2xl tracking-wider clip-chamfer transition-all duration-200 flex items-center justify-center gap-2 box-glow-red disabled:opacity-50 mt-2 font-bold cursor-pointer"
+                  className="w-full py-3.5 px-4 btn-3d-gold font-bebas text-2xl tracking-wider clip-chamfer flex items-center justify-center gap-2 disabled:opacity-50 mt-2 font-bold cursor-pointer"
                   id="admin-submit-btn"
                 >
-                  <Shield className="w-5 h-5 fill-white/20" />
+                  <Shield className="w-5 h-5" />
                   <span>
-                    {loading ? "AUTHENTICATING STAFF..." : "ACCESS COMMAND CENTER"}
+                    {loading ? "AUTHENTICATING OWNER..." : "ACCESS COMMAND CENTER"}
                   </span>
                 </button>
               </form>
 
-              {/* Quick Demo Autofill Helper */}
-              <div className="mt-6 pt-4 border-t border-zinc-800/80">
+              <div className="mt-6 pt-4 border-t border-[#d4af37]/20">
                 <button
                   type="button"
                   onClick={handleFillDemo}
-                  className="w-full py-2 px-3 bg-[#171112] hover:bg-[#241517] border border-dashed border-[#dc2626]/50 text-[#ef4444] hover:border-[#ef4444] text-xs font-mono flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="w-full py-2.5 px-3 bg-[#12100b] hover:bg-[#1c180f] border border-dashed border-[#d4af37]/50 text-[#f5d061] hover:border-[#f5d061] text-xs font-mono flex items-center justify-center gap-2 transition-all cursor-pointer"
                   id="autofill-admin-btn"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Auto-Fill Staff Credentials (admin / kronos2026)</span>
+                  <span>Auto-Fill Owner Credentials (admin / kronos2026)</span>
                 </button>
               </div>
 
-              {/* Back to Base Link */}
               <div className="mt-6 text-center">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-2 text-zinc-400 hover:text-white font-mono text-xs transition-colors py-1 group"
+                  className="inline-flex items-center gap-2 text-[#9d9587] hover:text-[#f5d061] font-mono text-xs transition-colors py-1 group"
                   id="staff-back-to-base-link"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-1 transition-transform text-[#ef4444]" />
+                  <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-1 transition-transform text-[#d4af37]" />
                   <span>Back to Base (Return to Website)</span>
                 </Link>
-              </div>
-
-              {/* Switch to Member Login */}
-              <div className="mt-4 pt-3 border-t border-zinc-900 text-center">
-                <p className="text-[11px] font-mono text-zinc-500">
-                  Gym Member seeking War Room?{" "}
-                  <Link
-                    href="/login"
-                    className="text-[#facc15] hover:underline font-bold"
-                  >
-                    Member Login &rarr;
-                  </Link>
-                </p>
               </div>
             </div>
           </div>
 
-          {/* Tactical Bottom Warning */}
-          <div className="mt-4 text-center font-mono text-[10px] text-zinc-600 tracking-wider uppercase">
-            AUDIT LOGGED {"//"} IP RECORDED {"//"} KRONOS COMMAND
+          <div className="mt-4 text-center font-mono text-[10px] text-[#6e675c] tracking-wider uppercase">
+            AUDIT LOGGED {"//"} OWNER ONLY {"//"} KRONOS COMMAND
           </div>
         </div>
       </main>
 
-      {/* Tactical Footer Strip */}
-      <footer className="border-t border-zinc-900 bg-[#08080a] py-3 px-4 text-center font-mono text-[11px] text-zinc-500">
-        KRONOS COMMAND CENTER &copy; 2026 {"//"} RESTRICTED ACCESS {"//"} SANIGAWAN RD, KANPUR
+      <footer className="border-t border-[#d4af37]/20 bg-[#040405] py-3 px-4 text-center font-mono text-[11px] text-[#9d9587]">
+        KRONOS COMMAND CENTER &copy; 2026 {"//"} OWNER ACCESS ONLY {"//"} SANIGAWAN RD, KANPUR
       </footer>
     </div>
   );

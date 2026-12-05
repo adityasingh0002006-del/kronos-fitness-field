@@ -1,8 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import React from "react";
-import MemberDashboardView from "@/components/MemberDashboardView";
-
-export default function MemberDashboardPage() {
-  return <MemberDashboardView />;
+export default function RemovedDashboardPage() {
+  redirect("/");
 }

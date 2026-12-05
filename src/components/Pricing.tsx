@@ -24,8 +24,6 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
         "No pushy sales reps — lift in peace",
       ],
       cta: "CLAIM 1-DAY PASS",
-      accent: "border-zinc-800 hover:border-zinc-600",
-      btnClass: "bg-[#1f2937] hover:bg-[#facc15] text-white hover:text-black",
     },
     {
       id: "titan",
@@ -43,8 +41,6 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
         "Complimentary locker storage access",
       ],
       cta: "ENROLL IN TITAN PROTOCOL",
-      accent: "border-[#facc15] shadow-[0_0_30px_rgba(250,204,21,0.15)]",
-      btnClass: "bg-[#facc15] hover:bg-[#ef4444] text-black hover:text-white box-glow-yellow",
     },
     {
       id: "cult-annual",
@@ -62,95 +58,91 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
         "Guest passes for 4 warrior sparring partners per year",
       ],
       cta: "BECOME A CULT WARRIOR",
-      accent: "border-zinc-800 hover:border-[#ef4444]",
-      btnClass: "bg-[#18181f] hover:bg-[#ef4444] text-[#f3f4f6] hover:text-white border border-zinc-700",
     },
   ];
 
   return (
-    <section id="membership" className="py-20 lg:py-28 bg-[#0d0d11] relative overflow-hidden border-t-2 border-zinc-800">
-      {/* Background Grids & Glow */}
+    <section id="membership" className="py-20 lg:py-28 bg-[#070709] relative overflow-hidden border-t border-[#d4af37]/20">
       <div className="absolute inset-0 bg-tactical-grid opacity-20 pointer-events-none" />
-      <div className="absolute top-1/3 -left-32 w-80 h-80 bg-[#facc15]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/3 -left-32 w-80 h-80 bg-[#d4af37]/12 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#18181f] border border-zinc-700 text-xs font-mono text-[#facc15] tracking-widest uppercase mb-3">
-            <Shield className="w-3.5 h-3.5 text-[#ef4444]" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#121116] border border-[#d4af37]/30 text-xs font-mono text-[#f5d061] tracking-widest uppercase mb-3">
+            <Shield className="w-3.5 h-3.5 text-[#d4af37]" />
             <span>COMMITTED ENLISTMENT // NO CONTRACT TRAPS</span>
           </div>
-          <h2 className="font-bebas text-5xl sm:text-6xl md:text-7xl tracking-tight uppercase text-white leading-none">
-            CHOOSE YOUR <span className="text-[#facc15]">ENLISTMENT</span>
+          <h2 className="font-bebas text-5xl sm:text-6xl md:text-7xl tracking-tight uppercase text-[#f5f3ee] leading-none">
+            CHOOSE YOUR <span className="text-gold-metallic">ENLISTMENT</span>
           </h2>
-          <p className="text-zinc-400 font-body text-sm sm:text-base mt-2">
+          <p className="text-[#9d9587] font-body text-sm sm:text-base mt-2">
             Honest, straightforward pricing. No hidden maintenance charges, no sign-up penalties.
           </p>
         </div>
 
-        {/* Pricing Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className={`relative bg-[#131317] border-2 ${plan.accent} p-6 sm:p-8 clip-chamfer flex flex-col justify-between transition-all duration-300 ${
-                plan.popular ? "md:-translate-y-3 bg-[#16161c]" : "hover:-translate-y-1"
+              className={`relative card-3d-gold p-6 sm:p-8 clip-chamfer flex flex-col justify-between ${
+                plan.popular
+                  ? "md:-translate-y-3 border-[#f5d061]/70 box-glow-gold"
+                  : ""
               }`}
             >
-              {/* Popular Flag */}
               {plan.popular && (
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#facc15] text-black font-bebas text-sm tracking-widest px-4 py-0.5 clip-chamfer-sm uppercase font-bold flex items-center gap-1.5 shadow-md">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 btn-3d-gold font-bebas text-sm tracking-widest px-4 py-0.5 clip-chamfer-sm uppercase font-bold flex items-center gap-1.5">
                   <Flame className="w-3.5 h-3.5 fill-black" />
                   <span>WARRIOR CHOICE</span>
                 </div>
               )}
 
               <div>
-                {/* Header */}
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-[10px] font-mono tracking-widest text-[#9ca3af] uppercase">
+                  <span className="text-[10px] font-mono tracking-widest text-[#9d9587] uppercase">
                     {plan.badge}
                   </span>
-                  <ShieldCheck className={`w-5 h-5 ${plan.popular ? "text-[#facc15]" : "text-zinc-600"}`} />
+                  <ShieldCheck className={`w-5 h-5 ${plan.popular ? "text-[#f5d061]" : "text-[#8a6419]"}`} />
                 </div>
 
-                <h3 className="font-bebas text-3xl sm:text-4xl text-white tracking-wider uppercase mb-1">
+                <h3 className="font-bebas text-3xl sm:text-4xl text-[#f5f3ee] tracking-wider uppercase mb-1">
                   {plan.title}
                 </h3>
-                <p className="text-xs font-mono text-zinc-400 tracking-tight mb-6">
+                <p className="text-xs font-mono text-[#9d9587] tracking-tight mb-6">
                   {plan.subtitle}
                 </p>
 
-                {/* Price Display */}
-                <div className="bg-[#0b0b0e] p-4 border border-zinc-800 clip-chamfer-sm mb-6">
+                <div className="bg-[#060608] p-4 border border-[#d4af37]/25 clip-chamfer-sm mb-6">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-bebas text-5xl sm:text-6xl text-[#facc15] tracking-tight leading-none">
+                    <span className="font-bebas text-5xl sm:text-6xl text-gold-metallic tracking-tight leading-none">
                       {plan.price}
                     </span>
-                    <span className="text-xs font-mono text-zinc-400 uppercase">
+                    <span className="text-xs font-mono text-[#9d9587] uppercase">
                       / {plan.period}
                     </span>
                   </div>
-                  <div className="text-[10px] font-mono text-zinc-500 mt-1">
-                    GST & Facilities Access Included
+                  <div className="text-[10px] font-mono text-[#6e675c] mt-1">
+                    GST &amp; Facilities Access Included
                   </div>
                 </div>
 
-                {/* Features List */}
                 <div className="space-y-3 mb-8">
                   {plan.features.map((feat, fIdx) => (
-                    <div key={fIdx} className="flex items-start gap-2.5 text-xs text-zinc-300">
-                      <Check className="w-4 h-4 text-[#facc15] shrink-0 mt-0.5" />
+                    <div key={fIdx} className="flex items-start gap-2.5 text-xs text-[#e7e2d8]">
+                      <Check className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
                       <span>{feat}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Action Button */}
               <button
                 onClick={() => onSelectPlan(plan.title)}
-                className={`w-full py-4 font-bebas text-xl tracking-wider uppercase clip-chamfer-sm transition-all duration-300 flex items-center justify-center gap-2 ${plan.btnClass}`}
+                className={`w-full py-4 font-bebas text-xl tracking-wider uppercase clip-chamfer-sm flex items-center justify-center gap-2 cursor-pointer ${
+                  plan.popular
+                    ? "btn-3d-gold"
+                    : "btn-3d-obsidian text-[#f5d061] hover:text-white"
+                }`}
               >
                 <span>{plan.cta}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -159,24 +151,23 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
           ))}
         </div>
 
-        {/* Guarantee Banner */}
-        <div className="mt-14 p-6 bg-[#111115] border border-zinc-800 clip-chamfer flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+        <div className="mt-14 p-6 card-3d-gold clip-chamfer flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-[#1e1e24] text-[#facc15] flex items-center justify-center shrink-0 clip-chamfer-sm">
+            <div className="w-12 h-12 bg-[#1c180f] border border-[#d4af37]/40 text-[#f5d061] flex items-center justify-center shrink-0 clip-chamfer-sm">
               <Zap className="w-6 h-6" />
             </div>
             <div>
-              <div className="font-bebas text-2xl text-white tracking-wider">
+              <div className="font-bebas text-2xl text-[#f5f3ee] tracking-wider">
                 100% UNCOMPROMISED DISCIPLINE GUARANTEE
               </div>
-              <p className="text-xs text-zinc-400 font-mono">
+              <p className="text-xs text-[#9d9587] font-mono">
                 Not sure yet? Step inside for a full workout on us. If the iron doesn&apos;t move you, walk away with zero obligations.
               </p>
             </div>
           </div>
           <button
             onClick={() => onSelectPlan("Free 1-Day Trial")}
-            className="px-6 py-2.5 bg-zinc-800 hover:bg-[#facc15] text-white hover:text-black font-bebas text-lg tracking-wider transition-colors clip-chamfer-sm shrink-0 border border-zinc-700"
+            className="px-6 py-2.5 btn-3d-gold font-bebas text-lg tracking-wider clip-chamfer-sm shrink-0 cursor-pointer"
           >
             CLAIM FREE PASS
           </button>

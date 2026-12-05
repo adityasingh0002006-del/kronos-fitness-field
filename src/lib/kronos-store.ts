@@ -48,6 +48,57 @@ export interface TrialRequest {
   requestedAt: string;
 }
 
+export type N8nEventType =
+  | "trial_requested"
+  | "trial_decision"
+  | "member_inducted"
+  | "member_updated"
+  | "renewal_reminder"
+  | "inactive_checkin"
+  | "manual_test";
+
+export interface N8nConfig {
+  enabled: boolean;
+  webhookUrl: string;
+  leadWebhookUrl: string;
+  ownerWebhookUrl: string;
+  authSecret: string;
+  autoTriggerTrials: boolean;
+  autoTriggerDecisions: boolean;
+  autoTriggerMembers: boolean;
+}
+
+export interface N8nExecutionLog {
+  id: string;
+  event: N8nEventType;
+  targetUrl: string;
+  status: "success" | "simulated" | "error";
+  httpStatus?: number;
+  summary: string;
+  payload: Record<string, unknown>;
+  responseText?: string;
+  timestamp: string;
+}
+
+export const GYM_DETAILS = {
+  name: "KRONOS FITNESS FIELD",
+  phone: "+91 95806 50262",
+  address: "270 Bhaba Nagar, Sanigawan Rd, near Bank of Baroda ATM, Kanpur, Uttar Pradesh 208007",
+  hours: "05:00 AM – 10:00 PM Daily",
+  rating: "4.6★ (62+ Reviews)",
+};
+
+export const DEFAULT_N8N_CONFIG: N8nConfig = {
+  enabled: true,
+  webhookUrl: "",
+  leadWebhookUrl: "",
+  ownerWebhookUrl: "",
+  authSecret: "",
+  autoTriggerTrials: true,
+  autoTriggerDecisions: true,
+  autoTriggerMembers: true,
+};
+
 export const INITIAL_SPLITS: DaySplit[] = [
   {
     day: "Monday",
@@ -228,6 +279,8 @@ export const DEMO_MEMBERS: Member[] = [
 
 const STORAGE_KEY = "kronos_members_data";
 const TRIAL_REQUESTS_STORAGE_KEY = "kronos_trial_requests";
+const N8N_CONFIG_STORAGE_KEY = "kronos_n8n_config";
+const N8N_LOGS_STORAGE_KEY = "kronos_n8n_logs";
 
 export function getMembers(): Member[] {
   if (typeof window === "undefined") return DEMO_MEMBERS;
@@ -252,11 +305,6 @@ export function saveMembers(members: Member[]): void {
   }
 }
 
-export function getMemberByPhone(phone: string): Member | undefined {
-  const members = getMembers();
-  return members.find((m) => m.phone === phone.trim());
-}
-
 export function getTrialRequests(): TrialRequest[] {
   if (typeof window === "undefined") return [];
   try {
@@ -273,5 +321,139 @@ export function saveTrialRequests(requests: TrialRequest[]): void {
     localStorage.setItem(TRIAL_REQUESTS_STORAGE_KEY, JSON.stringify(requests));
   } catch (e) {
     console.error("Failed to save trial requests to localStorage", e);
+  }
+}
+
+export function getN8nConfig(): N8nConfig {
+  if (typeof window === "undefined") return DEFAULT_N8N_CONFIG;
+  try {
+    const raw = localStorage.getItem(N8N_CONFIG_STORAGE_KEY);
+    return raw ? { ...DEFAULT_N8N_CONFIG, ...JSON.parse(raw) } : DEFAULT_N8N_CONFIG;
+  } catch {
+    return DEFAULT_N8N_CONFIG;
+  }
+}
+
+export function saveN8nConfig(config: N8nConfig): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(N8N_CONFIG_STORAGE_KEY, JSON.stringify(config));
+  } catch (e) {
+    console.error("Failed to save n8n config", e);
+  }
+}
+
+export function getN8nLogs(): N8nExecutionLog[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(N8N_LOGS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendN8nLog(entry: N8nExecutionLog): N8nExecutionLog[] {
+  const existing = getN8nLogs();
+  const updated = [entry, ...existing].slice(0, 50);
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(N8N_LOGS_STORAGE_KEY, JSON.stringify(updated));
+    } catch (e) {
+      console.error("Failed to save n8n log", e);
+    }
+  }
+  return updated;
+}
+
+export function clearN8nLogs(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(N8N_LOGS_STORAGE_KEY);
+}
+
+function resolveWebhookUrl(config: N8nConfig, event: N8nEventType): string {
+  if (event === "trial_requested" && config.leadWebhookUrl.trim()) {
+    return config.leadWebhookUrl.trim();
+  }
+  if (
+    (event === "trial_decision" ||
+      event === "member_inducted" ||
+      event === "member_updated" ||
+      event === "renewal_reminder" ||
+      event === "inactive_checkin") &&
+    config.ownerWebhookUrl.trim()
+  ) {
+    return config.ownerWebhookUrl.trim();
+  }
+  return config.webhookUrl.trim();
+}
+
+export async function dispatchN8nEvent(
+  event: N8nEventType,
+  payload: Record<string, unknown>,
+  summary: string
+): Promise<N8nExecutionLog> {
+  const config = getN8nConfig();
+  const targetUrl = resolveWebhookUrl(config, event);
+  const fullPayload = {
+    event,
+    gym: GYM_DETAILS,
+    triggeredAt: new Date().toISOString(),
+    ...payload,
+  };
+
+  if (!config.enabled && event !== "manual_test") {
+    const skippedLog: N8nExecutionLog = {
+      id: `N8N-${Date.now()}`,
+      event,
+      targetUrl: targetUrl || "disabled",
+      status: "simulated",
+      summary: `${summary} (Automation paused — logged locally)`,
+      payload: fullPayload,
+      timestamp: new Date().toISOString(),
+    };
+    appendN8nLog(skippedLog);
+    return skippedLog;
+  }
+
+  try {
+    const res = await fetch("/api/n8n/trigger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event,
+        webhookUrl: targetUrl,
+        authSecret: config.authSecret,
+        payload: fullPayload,
+      }),
+    });
+
+    const data = await res.json();
+    const logEntry: N8nExecutionLog = {
+      id: `N8N-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      event,
+      targetUrl: data.targetUrl || targetUrl || "simulation://local",
+      status: data.status || (res.ok ? "success" : "error"),
+      httpStatus: data.httpStatus,
+      summary,
+      payload: fullPayload,
+      responseText: data.responseText || data.message,
+      timestamp: new Date().toISOString(),
+    };
+    appendN8nLog(logEntry);
+    return logEntry;
+  } catch (err) {
+    const errLog: N8nExecutionLog = {
+      id: `N8N-${Date.now()}`,
+      event,
+      targetUrl: targetUrl || "unknown",
+      status: "error",
+      summary,
+      payload: fullPayload,
+      responseText: err instanceof Error ? err.message : "Network error",
+      timestamp: new Date().toISOString(),
+    };
+    appendN8nLog(errLog);
+    return errLog;
   }
 }

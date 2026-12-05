@@ -1,20 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Montserrat } from "next/font/google";
 import "./globals.css";
-
-const bebasNeue = Bebas_Neue({
-  weight: "400",
-  variable: "--font-bebas",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const montserrat = Montserrat({
-  weight: ["400", "500", "600", "700", "800", "900"],
-  variable: "--font-montserrat",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "KRONOS FITNESS FIELD | Kanpur's Premier Raw Iron Battleground",
@@ -38,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#050506",
   colorScheme: "dark",
 };
 
@@ -48,11 +33,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="en"
-      className={`${bebasNeue.variable} ${montserrat.variable} dark scroll-smooth`}
-    >
-      <body className="min-h-screen bg-[#0a0a0a] text-[#f3f4f6] font-body antialiased selection:bg-[#facc15] selection:text-black overflow-x-hidden">
+    <html lang="en" className="dark scroll-smooth">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;500;600;700;800;900&display=swap"
+        />
+      </head>
+      <body className="min-h-screen bg-[#050506] text-[#f5f3ee] font-body antialiased selection:bg-[#d4af37] selection:text-black overflow-x-hidden">
         {children}
       </body>
     </html>

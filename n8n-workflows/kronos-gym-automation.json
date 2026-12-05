@@ -1,0 +1,203 @@
+{
+  "name": "KRONOS Fitness Field - Gym Automation Suite",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kronos-gym-events",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "kronos-webhook-trigger",
+      "name": "KRONOS Gym Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 340],
+      "webhookId": "kronos-gym-events"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "trial_requested",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Lead Trial"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "trial_decision",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Trial Decision"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "member_inducted",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "New Member"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "renewal_reminder",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Renewal / Retention"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "kronos-event-router",
+      "name": "Route Gym Event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [500, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nreturn [{\n  json: {\n    status: 'processed',\n    gym: 'KRONOS FITNESS FIELD (Kanpur)',\n    event: body.event || 'unknown',\n    recipientName: body.name || 'Warrior',\n    recipientPhone: body.phone || '+919580650262',\n    messagePreview: `Hi ${body.name || 'Warrior'}, your KRONOS Fitness Field (${body.discipline || 'Raw Iron'}) update is ready! Location: 270 Bhaba Nagar, Sanigawan Rd, Kanpur.`\n  }\n}];"
+      },
+      "id": "kronos-format-message",
+      "name": "Format WhatsApp & CRM Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [780, 340]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, receivedEvent: $json.event, gym: $json.gym, preview: $json.messagePreview } }}",
+        "options": {}
+      },
+      "id": "kronos-webhook-response",
+      "name": "Respond to KRONOS Admin",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1040, 340]
+    }
+  ],
+  "connections": {
+    "KRONOS Gym Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route Gym Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Gym Event": {
+      "main": [
+        [
+          {
+            "node": "Format WhatsApp & CRM Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format WhatsApp & CRM Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format WhatsApp & CRM Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format WhatsApp & CRM Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format WhatsApp & CRM Payload": {
+      "main": [
+        [
+          {
+            "node": "Respond to KRONOS Admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

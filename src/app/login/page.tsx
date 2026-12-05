@@ -1,8 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import React from "react";
-import MemberLoginView from "@/components/MemberLoginView";
-
-export default function MemberLoginPage() {
-  return <MemberLoginView />;
+export default function RemovedLoginPage() {
+  redirect("/");
 }
