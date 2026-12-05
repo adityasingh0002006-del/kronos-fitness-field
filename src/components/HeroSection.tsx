@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Flame, Shield, ArrowRight, Crosshair, Dumbbell, MapPin } from "lucide-react";
-import HeroCanvasWrapper from "@/components/canvas/HeroCanvasWrapper";
+import KronosHeroVisual from "@/components/KronosHeroVisual";
 
 interface HeroSectionProps {
   onOpenTrial: () => void;
@@ -81,9 +81,9 @@ export default function HeroSection({ onOpenTrial }: HeroSectionProps) {
             </div>
           </div>
 
-          {/* Right Interactive 3D Gold WebGL Stage */}
+          {/* Right Interactive 3D Gold & Black Kronos Artwork */}
           <div className="lg:col-span-6">
-            <HeroCanvasWrapper />
+            <KronosHeroVisual />
           </div>
         </div>
       </div>
