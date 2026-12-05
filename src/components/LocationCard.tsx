@@ -13,6 +13,7 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import { TRIAL_PASS_WHATSAPP_MESSAGE, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export default function LocationCard() {
   const [copied, setCopied] = useState(false);
@@ -20,7 +21,7 @@ export default function LocationCard() {
   const address = "270 Bhaba Nagar, Sanigawan Rd, near Bank of Baroda ATM, Kanpur, Uttar Pradesh 208007";
   const phone = "+91 95806 50262";
   const googleMapsUrl = "https://www.google.com/maps/search/?api=1&query=270+Bhaba+Nagar+Sanigawan+Rd+near+Bank+of+Baroda+ATM+Kanpur";
-  const whatsappUrl = "https://wa.me/919580650262?text=Hello%20KRONOS%20Fitness%20Field!%20I%20want%20to%20inquire%20about%20memberships%20and%20claim%20my%20free%20trial%20session.";
+  const whatsappUrl = buildWhatsAppUrl(TRIAL_PASS_WHATSAPP_MESSAGE);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(address);
@@ -139,15 +140,25 @@ export default function LocationCard() {
                 <span>CALL: {phone}</span>
               </a>
 
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="py-3.5 px-5 btn-3d-obsidian text-[#f5d061] hover:bg-[#25D366] hover:text-black font-bebas text-xl tracking-wider uppercase clip-chamfer-sm flex items-center justify-center gap-2"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>WHATSAPP</span>
-              </a>
+              {whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-3.5 px-5 btn-3d-obsidian text-[#f5d061] hover:bg-[#25D366] hover:text-black font-bebas text-xl tracking-wider uppercase clip-chamfer-sm flex items-center justify-center gap-2"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>WHATSAPP</span>
+                </a>
+              ) : (
+                <span
+                  title="Owner must configure NEXT_PUBLIC_GYM_WHATSAPP_NUMBER"
+                  className="py-3.5 px-5 btn-3d-obsidian text-[#9d9587] font-bebas text-xl tracking-wider uppercase clip-chamfer-sm flex items-center justify-center gap-2 opacity-75 cursor-not-allowed"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>WHATSAPP UNCONFIGURED</span>
+                </span>
+              )}
             </div>
           </div>
 

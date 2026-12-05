@@ -4,32 +4,33 @@ import React from "react";
 import { Flame, Check, Shield, Zap, ArrowRight, ShieldCheck } from "lucide-react";
 
 interface PricingProps {
-  onSelectPlan: (planName: string) => void;
+  onSelectPlan: (planTitle: string, duration: string) => void;
+  onRequestTrial: () => void;
 }
 
-export default function Pricing({ onSelectPlan }: PricingProps) {
+export default function Pricing({ onSelectPlan, onRequestTrial }: PricingProps) {
   const plans = [
     {
-      id: "recruit",
-      title: "RECRUIT TRIAL",
-      price: "FREE",
-      period: "1-DAY BATTLE PASS",
-      subtitle: "TEST THE RAW IRON BEFORE COMMITTING",
+      id: "1-month",
+      title: "1 MONTH",
+      price: "ENQUIRE",
+      period: "MONTHLY ACCESS",
+      subtitle: "FLEXIBLE MONTH-TO-MONTH RAW IRON ACCESS",
       popular: false,
-      badge: "ZERO RISK",
+      badge: "SHORT TERM",
       features: [
-        "Full access to entire barbell & dumbbell arsenal",
-        "Powerlifting platform & drop zone trial",
-        "Form assessment with senior strength coach",
-        "No pushy sales reps — lift in peace",
+        "Full access 05:00 AM – 10:00 PM daily",
+        "Olympic power platforms & 25m turf zone",
+        "Dumbbells from 2.5KG up to 52.5KG",
+        "Floor coach guidance & form checks",
       ],
-      cta: "CLAIM 1-DAY PASS",
+      cta: "ENQUIRE ON WHATSAPP",
     },
     {
-      id: "titan",
-      title: "TITAN PROTOCOL",
+      id: "3-months",
+      title: "3 MONTHS",
       price: "₹3,499",
-      period: "3 MONTHS (QUARTERLY)",
+      period: "QUARTERLY // TITAN PROTOCOL",
       subtitle: "THE SWEET SPOT FOR SERIOUS HYPERTROPHY & GAINS",
       popular: true,
       badge: "MOST DEPLOYED",
@@ -40,13 +41,29 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
         "Bi-weekly body composition & 1RM tracking",
         "Complimentary locker storage access",
       ],
-      cta: "ENROLL IN TITAN PROTOCOL",
+      cta: "ENQUIRE FOR 3 MONTHS",
     },
     {
-      id: "cult-annual",
-      title: "CULT WARRIOR",
+      id: "6-months",
+      title: "6 MONTHS",
+      price: "ENQUIRE",
+      period: "HALF-YEAR // IRON DISCIPLINE",
+      subtitle: "COMMITTED HALF-YEAR STRENGTH & CONDITIONING",
+      popular: false,
+      badge: "TRANSFORMATION",
+      features: [
+        "Unrestricted access 0500 - 2200 daily",
+        "Structured hypertrophy & strength progression",
+        "Trainer check-ins & routine recalibration",
+        "Full powerlifting, turf & conditioning access",
+      ],
+      cta: "ENQUIRE ON WHATSAPP",
+    },
+    {
+      id: "12-months",
+      title: "12 MONTHS",
       price: "₹10,999",
-      period: "12 MONTHS (ANNUAL)",
+      period: "ANNUAL // CULT WARRIOR",
       subtitle: "LIFELONG BROTHERHOOD OF HARDCORE IRON",
       popular: false,
       badge: "MAX VALUE",
@@ -57,7 +74,7 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
         "Official KRONOS Raw Iron heavyweight tee",
         "Guest passes for 4 warrior sparring partners per year",
       ],
-      cta: "BECOME A CULT WARRIOR",
+      cta: "ENQUIRE FOR 12 MONTHS",
     },
   ];
 
@@ -76,17 +93,17 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
             CHOOSE YOUR <span className="text-gold-metallic">ENLISTMENT</span>
           </h2>
           <p className="text-[#9d9587] font-body text-sm sm:text-base mt-2">
-            Honest, straightforward pricing. No hidden maintenance charges, no sign-up penalties.
+            Four membership durations tailored to your commitment: 1 Month, 3 Months, 6 Months, and 12 Months.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className={`relative card-3d-gold p-6 sm:p-8 clip-chamfer flex flex-col justify-between ${
+              className={`relative card-3d-gold p-6 sm:p-7 clip-chamfer flex flex-col justify-between ${
                 plan.popular
-                  ? "md:-translate-y-3 border-[#f5d061]/70 box-glow-gold"
+                  ? "xl:-translate-y-3 border-[#f5d061]/70 box-glow-gold"
                   : ""
               }`}
             >
@@ -113,16 +130,18 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
                 </p>
 
                 <div className="bg-[#060608] p-4 border border-[#d4af37]/25 clip-chamfer-sm mb-6">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-bebas text-5xl sm:text-6xl text-gold-metallic tracking-tight leading-none">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="font-bebas text-4xl sm:text-5xl text-gold-metallic tracking-tight leading-none">
                       {plan.price}
                     </span>
-                    <span className="text-xs font-mono text-[#9d9587] uppercase">
+                    <span className="text-[11px] font-mono text-[#9d9587] uppercase">
                       / {plan.period}
                     </span>
                   </div>
                   <div className="text-[10px] font-mono text-[#6e675c] mt-1">
-                    GST &amp; Facilities Access Included
+                    {plan.price === "ENQUIRE"
+                      ? "Contact gym on WhatsApp for current fee details"
+                      : "GST & Facilities Access Included"}
                   </div>
                 </div>
 
@@ -137,7 +156,7 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
               </div>
 
               <button
-                onClick={() => onSelectPlan(plan.title)}
+                onClick={() => onSelectPlan(plan.title, plan.period)}
                 className={`w-full py-4 font-bebas text-xl tracking-wider uppercase clip-chamfer-sm flex items-center justify-center gap-2 cursor-pointer ${
                   plan.popular
                     ? "btn-3d-gold"
@@ -161,15 +180,15 @@ export default function Pricing({ onSelectPlan }: PricingProps) {
                 100% UNCOMPROMISED DISCIPLINE GUARANTEE
               </div>
               <p className="text-xs text-[#9d9587] font-mono">
-                Not sure yet? Step inside for a full workout on us. If the iron doesn&apos;t move you, walk away with zero obligations.
+                Not sure yet? Request a 1-day trial pass directly with the owner on WhatsApp before joining.
               </p>
             </div>
           </div>
           <button
-            onClick={() => onSelectPlan("Free 1-Day Trial")}
+            onClick={onRequestTrial}
             className="px-6 py-2.5 btn-3d-gold font-bebas text-lg tracking-wider clip-chamfer-sm shrink-0 cursor-pointer"
           >
-            CLAIM FREE PASS
+            CLAIM 1-DAY TRIAL PASS
           </button>
         </div>
       </div>
