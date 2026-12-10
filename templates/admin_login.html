@@ -27,6 +27,7 @@
 
     <!-- Admin Form -->
     <form action="/admin/login" method="POST" class="space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div>
         <label for="username" class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-2 flex items-center justify-between">
           <span><i class="fa-solid fa-user-shield text-red-500 mr-1.5"></i> Staff Identifier</span>
@@ -76,26 +77,6 @@
       </button>
     </form>
 
-    <!-- Demo Credentials Quick-Fill -->
-    <div class="mt-8 pt-6 border-t border-zinc-800">
-      <div class="text-[11px] font-tactical text-zinc-400 uppercase tracking-wider mb-3 flex items-center justify-between">
-        <span><i class="fa-solid fa-circle-info text-red-400 mr-1"></i> Default Staff Credentials:</span>
-        <span class="text-emerald-400 text-[10px]">Active</span>
-      </div>
-      
-      <button 
-        type="button" 
-        onclick="fillAdminDemo('admin', 'kronos2026')"
-        class="w-full text-left bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 hover:border-red-500/60 p-2.5 transition flex items-center justify-between group"
-      >
-        <div>
-          <div class="text-white font-bold group-hover:text-red-400 transition font-tactical">Gym Owner / Head Coach</div>
-          <div class="text-zinc-400 text-[11px] font-tactical">User: <code class="text-red-300">admin</code> &bull; Pass: <code class="text-red-300">kronos2026</code></div>
-        </div>
-        <span class="text-[10px] bg-red-500/10 text-red-400 border border-red-500/30 px-2 py-0.5 font-bold font-tactical">CLICK TO LOAD</span>
-      </button>
-    </div>
-
     <!-- Switch to Athlete Portal -->
     <div class="mt-6 text-center">
       <a href="/login" class="text-xs font-tactical text-zinc-400 hover:text-yellow-400 transition inline-flex items-center gap-1.5">
@@ -106,10 +87,5 @@
   </div>
 </div>
 
-<script>
-  function fillAdminDemo(user, pass) {
-    document.getElementById('admin_username').value = user;
-    document.getElementById('admin_password').value = pass;
-  }
-</script>
+
 {% endblock %}

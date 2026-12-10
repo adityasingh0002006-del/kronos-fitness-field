@@ -1,212 +1,33 @@
 import os
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request, Form, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy.orm import Session
 
-from database import engine, Base, get_db, SessionLocal
+from database import get_db
 import models
 import auth
+
+
+SESSION_SECRET_KEY = os.getenv("SESSION_SECRET_KEY")
+if not SESSION_SECRET_KEY or len(SESSION_SECRET_KEY) < 32:
+    raise RuntimeError("Set SESSION_SECRET_KEY to a random value of at least 32 characters")
+DUMMY_ADMIN_PASSWORD_HASH = auth.hash_password(secrets.token_urlsafe(32))
 
 # 7-day canonical list
 DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-# Auto-seeding helper
-def seed_initial_data():
-    db = SessionLocal()
-    try:
-        # 1. Seed Admin
-        admin_user = db.query(models.Admin).filter(models.Admin.username == "admin").first()
-        if not admin_user:
-            admin_user = models.Admin(
-                username="admin",
-                password_hash=auth.hash_password("kronos2026")
-            )
-            db.add(admin_user)
-            db.commit()
-            print("[KRONOS] Seeded admin user: admin / kronos2026")
-
-        # 2. Seed Demo Member 1: Arjun Patel (With Diet Plan & Full 7-Day Split)
-        m1 = db.query(models.Member).filter(models.Member.username == "9876543210").first()
-        if not m1:
-            m1 = models.Member(
-                username="9876543210",
-                full_name="Arjun Patel",
-                password_hash=auth.hash_password("member123"),
-                trainer_name="Coach Vikram (Head Strength)",
-                has_diet_plan=True,
-                diet_details=(
-                    "CALORIC TARGET: 2,850 kcal | PROTEIN: 190g | CARBS: 320g | FATS: 65g\n\n"
-                    "• MEAL 1 (07:30 AM): 6 Egg Whites + 2 Whole Eggs, 90g Rolled Oats with 1 Scoop Whey & 15 Almonds\n"
-                    "• MEAL 2 (11:30 AM): 200g Grilled Chicken Breast, 160g Cooked Basmati Rice, Steamed Broccoli\n"
-                    "• MEAL 3 (04:00 PM - Pre-Workout): 2 Ripe Bananas, 2 Whole Wheat Toast + 2 tbsp Peanut Butter, Black Coffee\n"
-                    "• MEAL 4 (07:30 PM - Post-Workout): 1.5 Scoops Whey Isolate, 5g Creatine Monohydrate with 300ml Tender Coconut Water\n"
-                    "• MEAL 5 (09:30 PM): 200g Low Fat Paneer / Grilled Fish, Roasted Vegetables, 1 tbsp Cold Pressed Olive Oil\n\n"
-                    "HYDRATION PROTOCOL: Minimum 4.5 Liters of water daily. Electrolytes during training."
-                )
-            )
-            db.add(m1)
-            db.commit()
-            db.refresh(m1)
-
-            # Add 7-Day Workout Plan for Arjun
-            splits_m1 = {
-                "Monday": (
-                    "CHEST & TRICEPS - HEAVY PUSH",
-                    "1. Barbell Flat Bench Press: 4 sets x 6-8 reps (Heavy Peak)\n"
-                    "2. Incline Dumbbell Press: 3 sets x 10 reps\n"
-                    "3. Weighted Dips: 3 sets x 12 reps\n"
-                    "4. Standing Cable Crossover: 3 sets x 15 reps\n"
-                    "5. Overhead Rope Tricep Extension: 4 sets x 12 reps"
-                ),
-                "Tuesday": (
-                    "BACK & BICEPS - PULL EXPLOSION",
-                    "1. Conventional Deadlifts: 5 sets x 5 reps (Work up to 85% 1RM)\n"
-                    "2. Neutral Grip Weighted Pull-Ups: 4 sets x 8 reps\n"
-                    "3. Bent-Over Barbell Rows: 4 sets x 10 reps\n"
-                    "4. Seated Cable Rows: 3 sets x 12 reps\n"
-                    "5. Standing EZ-Bar Bicep Curls: 4 sets x 10 reps"
-                ),
-                "Wednesday": (
-                    "QUADS, HAMSTRINGS & CALVES",
-                    "1. Barbell Back Squats: 4 sets x 8 reps (Deep ATG)\n"
-                    "2. 45-Degree Leg Press: 4 sets x 12 reps\n"
-                    "3. Romanian Deadlifts (RDL): 4 sets x 10 reps\n"
-                    "4. Walking Dumbbell Lunges: 3 sets x 20 steps\n"
-                    "5. Standing Donkey Calf Raises: 4 sets x 20 reps"
-                ),
-                "Thursday": (
-                    "SHOULDERS, TRAPS & CORE",
-                    "1. Standing Overhead Barbell Press (OHP): 4 sets x 6 reps\n"
-                    "2. Dumbbell Lateral Raises: 5 sets x 15 reps (Strict form)\n"
-                    "3. Rear Delt Reverse Cable Flyes: 4 sets x 15 reps\n"
-                    "4. Heavy Barbell Shrugs: 4 sets x 12 reps (2-sec pause at top)\n"
-                    "5. Hanging Leg Raises: 4 sets x 15 reps"
-                ),
-                "Friday": (
-                    "ARM ANNIHILATION & FOREARMS",
-                    "1. Incline Dumbbell Bicep Curls: 4 sets x 10 reps\n"
-                    "2. Barbell Skull Crushers: 4 sets x 10 reps\n"
-                    "3. Preacher Hammer Curls: 3 sets x 12 reps\n"
-                    "4. Cable Straight-Bar Pushdowns: 4 sets x 15 reps (Dropset on last)\n"
-                    "5. Barbell Wrist Curls: 4 sets x 20 reps"
-                ),
-                "Saturday": (
-                    "WAR CONDITIONING & PLYOMETRICS",
-                    "1. Kettlebell Swings: 5 rounds x 20 reps (Heavy 24kg)\n"
-                    "2. Battle Ropes Wave Slams: 5 rounds x 30 sec work / 30 sec rest\n"
-                    "3. Prowler Sled Push: 6 lengths of gym turf\n"
-                    "4. Medicine Ball Slams: 4 sets x 15 reps\n"
-                    "5. Plank Hold: 3 sets to failure"
-                ),
-                "Sunday": (
-                    "ACTIVE RECOVERY & MOBILITY",
-                    "Rest Day Protocol:\n"
-                    "• 30-minute light outdoor walk around Sanigawan\n"
-                    "• 15-minute hip and thoracic spine foam rolling\n"
-                    "• Cold shower / sauna recovery\n"
-                    "• Rest, hydrate, and prepare for Monday's push session."
-                )
-            }
-            for day, (muscle, ex) in splits_m1.items():
-                db.add(models.WorkoutPlan(
-                    member_id=m1.id,
-                    day_of_week=day,
-                    muscle_group=muscle,
-                    exercise_list=ex
-                ))
-            db.commit()
-            print("[KRONOS] Seeded member Arjun Patel (9876543210)")
-
-        # 3. Seed Demo Member 2: Priya Sharma (No Diet Plan, Standard Split)
-        m2 = db.query(models.Member).filter(models.Member.username == "9123456780").first()
-        if not m2:
-            m2 = models.Member(
-                username="9123456780",
-                full_name="Priya Sharma",
-                password_hash=auth.hash_password("member123"),
-                trainer_name="Coach Simran (Functional & HIIT)",
-                has_diet_plan=False,
-                diet_details=None
-            )
-            db.add(m2)
-            db.commit()
-            db.refresh(m2)
-
-            splits_m2 = {
-                "Monday": (
-                    "GLUTES & HAMSTRINGS HYPERTROPHY",
-                    "1. Barbell Hip Thrusts: 4 sets x 10 reps (3-sec hold)\n"
-                    "2. Romanian Deadlifts with Dumbbells: 4 sets x 12 reps\n"
-                    "3. Bulgarian Split Squats: 3 sets x 10 reps/leg\n"
-                    "4. Cable Glute Kickbacks: 3 sets x 15 reps"
-                ),
-                "Tuesday": (
-                    "UPPER BODY STRENGTH & TONING",
-                    "1. Dumbbell Shoulder Press: 4 sets x 10 reps\n"
-                    "2. Lat Pulldowns: 4 sets x 12 reps\n"
-                    "3. Push-Ups (or Incline Push-Ups): 3 sets to failure\n"
-                    "4. Dumbbell Lateral Raises: 3 sets x 15 reps"
-                ),
-                "Wednesday": (
-                    "HIIT METABOLIC CONDITIONING",
-                    "1. Rowing Machine Intervals: 500m sprint x 4 rounds\n"
-                    "2. Burpees: 4 sets x 15 reps\n"
-                    "3. Box Jumps: 4 sets x 12 reps\n"
-                    "4. Russian Twists with Med Ball: 3 sets x 20 reps"
-                ),
-                "Thursday": (
-                    "QUADS & CORE SCULPTING",
-                    "1. Goblet Squats: 4 sets x 12 reps\n"
-                    "2. Leg Extensions: 3 sets x 15 reps\n"
-                    "3. Walking Lunges: 3 sets x 24 steps\n"
-                    "4. Hanging Knee Raises: 3 sets x 15 reps"
-                ),
-                "Friday": (
-                    "BACK & ARM TONING",
-                    "1. Seated Cable Rows: 4 sets x 12 reps\n"
-                    "2. Assisted Pull-Ups: 3 sets x 8 reps\n"
-                    "3. Dumbbell Hammer Curls: 3 sets x 12 reps\n"
-                    "4. Tricep Overhead Extension: 3 sets x 12 reps"
-                ),
-                "Saturday": (
-                    "FULL BODY AEROBIC POWER",
-                    "1. Assault Bike: 10 mins warmup\n"
-                    "2. Kettlebell Deadlift High-Pulls: 4 sets x 15 reps\n"
-                    "3. Farmer's Carries: 4 rounds x 40 meters\n"
-                    "4. Side Plank Holds: 3 sets x 45 sec/side"
-                ),
-                "Sunday": (
-                    "FULL REST DAY",
-                    "Active recovery, full night sleep, hydration, mental reset."
-                )
-            }
-            for day, (muscle, ex) in splits_m2.items():
-                db.add(models.WorkoutPlan(
-                    member_id=m2.id,
-                    day_of_week=day,
-                    muscle_group=muscle,
-                    exercise_list=ex
-                ))
-            db.commit()
-            print("[KRONOS] Seeded member Priya Sharma (9123456780)")
-
-    finally:
-        db.close()
-
+# Startup no longer seeds credentials or demo records.
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Ensure tables and seed data
-    Base.metadata.create_all(bind=engine)
-    seed_initial_data()
     yield
-    # Teardown: nothing needed for SQLite
 
 app = FastAPI(
     title="KRONOS Fitness Field Management System",
@@ -215,17 +36,67 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Cookie session middleware for authentication
+# Signed cookie sessions remain for members. Admins use opaque SQLite-backed sessions.
 app.add_middleware(
     SessionMiddleware,
-    secret_key=os.getenv("SESSION_SECRET_KEY", "kronos-hardcore-industrial-secret-key-2026-kanpur"),
+    secret_key=SESSION_SECRET_KEY,
     session_cookie="kronos_session",
     max_age=86400 * 7,  # 7 days
     same_site="lax",
     https_only=False
 )
 
+
+class SecureCookiesOnHttpsMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        async def send_with_secure_cookies(message):
+            if scope.get("type") == "http" and scope.get("scheme") == "https" and message.get("type") == "http.response.start":
+                headers = []
+                for name, value in message.get("headers", []):
+                    if name.lower() == b"set-cookie" and b"; secure" not in value.lower():
+                        value += b"; Secure"
+                    headers.append((name, value))
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_secure_cookies)
+
+
+app.add_middleware(SecureCookiesOnHttpsMiddleware)
+
 templates = Jinja2Templates(directory="templates")
+
+
+def csrf_token_for_member(request: Request) -> str:
+    token = request.session.get("csrf_token")
+    if not isinstance(token, str) or len(token) < 32:
+        token = secrets.token_urlsafe(32)
+        request.session["csrf_token"] = token
+    return token
+
+
+def csrf_origin_matches(request: Request) -> bool:
+    origin = request.headers.get("origin")
+    referer = request.headers.get("referer")
+    source = origin or referer
+    if not source:
+        return True
+    try:
+        parsed = urlparse(source)
+        return parsed.netloc.lower() == request.url.netloc.lower() and parsed.scheme == request.url.scheme
+    except ValueError:
+        return False
+
+
+def csrf_is_valid(request: Request, expected: str | None, submitted: str) -> bool:
+    return csrf_origin_matches(request) and auth.verify_csrf(expected, submitted)
+
+
+def admin_auth_for_request(db: Session, request: Request):
+    return auth.get_admin_session(db, request)
 
 
 # ============================================================
@@ -235,9 +106,7 @@ templates = Jinja2Templates(directory="templates")
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     user_type = request.session.get("user_type")
-    if user_type == "admin":
-        return RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
-    elif user_type == "member":
+    if user_type == "member":
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_302_FOUND)
     return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
 
@@ -254,7 +123,7 @@ async def member_login_page(request: Request, error: str = None, success: str = 
     return templates.TemplateResponse(
         request=request,
         name="login.html",
-        context={"session": request.session, "error": error, "success": success}
+        context={"session": request.session, "error": error, "success": success, "csrf_token": csrf_token_for_member(request)}
     )
 
 @app.post("/login", response_class=HTMLResponse)
@@ -262,8 +131,11 @@ async def member_login_submit(
     request: Request,
     username: str = Form(...),
     password: str = Form(...),
+    csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
+    if not csrf_is_valid(request, request.session.get("csrf_token"), csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
     member = db.query(models.Member).filter(models.Member.username == username.strip()).first()
     if not member or not auth.verify_password(password, member.password_hash):
         return templates.TemplateResponse(
@@ -271,13 +143,16 @@ async def member_login_submit(
             name="login.html",
             context={
                 "session": request.session,
-                "error": "ACCESS DENIED: Invalid Athlete ID (Phone) or Password.",
-                "username": username
+                "error": "Invalid username or password.",
+                "username": username,
+                "csrf_token": csrf_token_for_member(request),
             },
             status_code=status.HTTP_401_UNAUTHORIZED
         )
 
     # Establish session
+    request.session.clear()
+    request.session["csrf_token"] = secrets.token_urlsafe(32)
     request.session["user_type"] = "member"
     request.session["user_id"] = member.id
     request.session["username"] = member.username
@@ -310,6 +185,7 @@ async def member_dashboard(
     today_name = datetime.now().strftime("%A")
     today_workout = plans_dict.get(today_name)
 
+    csrf_token = csrf_token_for_member(request)
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
@@ -321,13 +197,16 @@ async def member_dashboard(
             "today_name": today_name,
             "today_workout": today_workout,
             "error": error,
-            "success": success
+            "success": success,
+            "csrf_token": csrf_token,
         }
     )
 
 
-@app.get("/logout")
-async def member_logout(request: Request):
+@app.post("/logout")
+async def member_logout(request: Request, csrf_token: str = Form(...)):
+    if not csrf_is_valid(request, request.session.get("csrf_token"), csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
     request.session.clear()
     return RedirectResponse(url="/login?success=Athlete+logged+out+safely", status_code=status.HTTP_302_FOUND)
 
@@ -337,20 +216,20 @@ async def member_logout(request: Request):
 # ============================================================
 
 @app.get("/admin", response_class=HTMLResponse)
-async def admin_root(request: Request):
-    if request.session.get("user_type") == "admin":
+async def admin_root(request: Request, db: Session = Depends(get_db)):
+    if admin_auth_for_request(db, request):
         return RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
     return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
 
 
 @app.get("/admin/login", response_class=HTMLResponse)
-async def admin_login_page(request: Request, error: str = None, success: str = None):
-    if request.session.get("user_type") == "admin":
+async def admin_login_page(request: Request, db: Session = Depends(get_db), error: str = None, success: str = None):
+    if admin_auth_for_request(db, request):
         return RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
     return templates.TemplateResponse(
         request=request,
         name="admin_login.html",
-        context={"session": request.session, "error": error, "success": success}
+        context={"session": request.session, "error": error, "success": success, "csrf_token": csrf_token_for_member(request)}
     )
 
 
@@ -359,27 +238,58 @@ async def admin_login_submit(
     request: Request,
     username: str = Form(...),
     password: str = Form(...),
+    csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    admin = db.query(models.Admin).filter(models.Admin.username == username.strip()).first()
-    if not admin or not auth.verify_password(password, admin.password_hash):
+    if not csrf_is_valid(request, request.session.get("csrf_token"), csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
+    normalized_username = username.strip()
+    attempt_key = auth.login_attempt_key(normalized_username, request.client.host if request.client else "unknown")
+    if auth.login_is_blocked(db, attempt_key):
+        error = "Unable to sign in. Try again later."
+        response_status = status.HTTP_429_TOO_MANY_REQUESTS
+        admin = None
+    else:
+        admin = db.query(models.Admin).filter(models.Admin.username == normalized_username).first()
+        verified = auth.verify_password(password, admin.password_hash if admin else DUMMY_ADMIN_PASSWORD_HASH)
+        if not admin or not admin.is_active or not verified:
+            auth.record_login_failure(db, attempt_key)
+            admin = None
+            error = "Invalid username or password."
+            response_status = status.HTTP_401_UNAUTHORIZED
+        else:
+            error = None
+            response_status = status.HTTP_200_OK
+
+    if admin is None:
         return templates.TemplateResponse(
             request=request,
             name="admin_login.html",
             context={
                 "session": request.session,
-                "error": "COMMAND DENIED: Master credentials invalid.",
-                "username": username
+                "error": error,
+                "username": username,
+                "csrf_token": csrf_token_for_member(request),
             },
-            status_code=status.HTTP_401_UNAUTHORIZED
+            status_code=response_status
         )
 
-    # Establish admin session
-    request.session["user_type"] = "admin"
-    request.session["user_id"] = admin.id
-    request.session["username"] = admin.username
-
-    return RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_302_FOUND)
+    if auth.password_hash_needs_upgrade(admin.password_hash):
+        admin.password_hash = auth.hash_password(password)
+    auth.clear_login_failures(db, attempt_key)
+    raw_token, _admin_session = auth.create_admin_session(db, admin)
+    request.session.clear()
+    response = RedirectResponse(url="/admin/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    response.set_cookie(
+        auth.ADMIN_SESSION_COOKIE,
+        raw_token,
+        max_age=int(auth.SESSION_ABSOLUTE_LIFETIME.total_seconds()),
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
+        path="/",
+    )
+    return response
 
 
 @app.get("/admin/dashboard", response_class=HTMLResponse)
@@ -389,8 +299,10 @@ async def admin_dashboard(
     error: str = None,
     success: str = None
 ):
-    if request.session.get("user_type") != "admin":
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
         return RedirectResponse(url="/admin/login?error=Staff+command+authentication+required", status_code=status.HTTP_302_FOUND)
+    admin, admin_session = admin_auth
 
     members = db.query(models.Member).order_by(models.Member.created_at.desc()).all()
     trainers = {m.trainer_name for m in members if m.trainer_name}
@@ -399,11 +311,12 @@ async def admin_dashboard(
         request=request,
         name="admin_dashboard.html",
         context={
-            "session": request.session,
+            "session": {"user_type": "admin", "username": admin.username},
             "members": members,
             "active_trainers_count": len(trainers) if trainers else 1,
             "error": error,
-            "success": success
+            "success": success,
+            "csrf_token": admin_session.csrf_token,
         }
     )
 
@@ -417,10 +330,14 @@ async def admin_create_member(
     trainer_name: str = Form("Floor Trainer"),
     has_diet_plan: bool = Form(False),
     diet_details: str = Form(None),
+    csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    if request.session.get("user_type") != "admin":
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
         return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    if not csrf_is_valid(request, admin_auth[1].csrf_token, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
 
     clean_username = username.strip()
     existing = db.query(models.Member).filter(models.Member.username == clean_username).first()
@@ -472,8 +389,10 @@ async def admin_edit_member_page(
     error: str = None,
     success: str = None
 ):
-    if request.session.get("user_type") != "admin":
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
         return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    admin, admin_session = admin_auth
 
     member = db.query(models.Member).filter(models.Member.id == member_id).first()
     if not member:
@@ -486,12 +405,13 @@ async def admin_edit_member_page(
         request=request,
         name="admin_edit_member.html",
         context={
-            "session": request.session,
+            "session": {"user_type": "admin", "username": admin.username},
             "member": member,
             "plans_dict": plans_dict,
             "days_order": DAYS_OF_WEEK,
             "error": error,
-            "success": success
+            "success": success,
+            "csrf_token": admin_session.csrf_token,
         }
     )
 
@@ -506,10 +426,14 @@ async def admin_edit_member_submit(
     trainer_name: str = Form("Floor Trainer"),
     has_diet_plan: bool = Form(False),
     diet_details: str = Form(None),
+    csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    if request.session.get("user_type") != "admin":
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
         return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    if not csrf_is_valid(request, admin_auth[1].csrf_token, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
 
     member = db.query(models.Member).filter(models.Member.id == member_id).first()
     if not member:
@@ -566,10 +490,14 @@ async def admin_edit_member_submit(
 async def admin_delete_member(
     member_id: int,
     request: Request,
+    csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
-    if request.session.get("user_type") != "admin":
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
         return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    if not csrf_is_valid(request, admin_auth[1].csrf_token, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
 
     member = db.query(models.Member).filter(models.Member.id == member_id).first()
     if member:
@@ -584,7 +512,13 @@ async def admin_delete_member(
     return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_302_FOUND)
 
 
-@app.get("/admin/logout")
-async def admin_logout(request: Request):
-    request.session.clear()
-    return RedirectResponse(url="/admin/login?success=Admin+session+terminated", status_code=status.HTTP_302_FOUND)
+@app.post("/admin/logout")
+async def admin_logout(request: Request, csrf_token: str = Form(...), db: Session = Depends(get_db)):
+    expected = auth.admin_session_csrf_token(db, request)
+    if expected and not csrf_is_valid(request, expected, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
+    if expected:
+        auth.revoke_admin_session(db, request)
+    response = RedirectResponse(url="/admin/login?success=Admin+session+terminated", status_code=status.HTTP_303_SEE_OTHER)
+    response.delete_cookie(auth.ADMIN_SESSION_COOKIE, path="/", secure=request.url.scheme == "https", httponly=True, samesite="lax")
+    return response

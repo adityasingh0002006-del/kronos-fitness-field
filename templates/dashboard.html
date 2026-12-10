@@ -40,9 +40,12 @@
             {{ today_name }} // {{ today_workout.muscle_group if today_workout else 'REST' }}
           </div>
         </div>
-        <a href="/logout" class="bg-zinc-850 hover:bg-red-950/50 hover:border-red-600/60 text-zinc-300 hover:text-red-400 border border-zinc-700 px-4 py-3 text-xs font-stencil tracking-wider transition flex items-center gap-2">
-          <i class="fa-solid fa-power-off"></i> DISENGAGE
-        </a>
+        <form action="/logout" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="bg-zinc-850 hover:bg-red-950/50 hover:border-red-600/60 text-zinc-300 hover:text-red-400 border border-zinc-700 px-4 py-3 text-xs font-stencil tracking-wider transition flex items-center gap-2">
+            <i class="fa-solid fa-power-off"></i> DISENGAGE
+          </button>
+        </form>
       </div>
     </div>
   </div>
