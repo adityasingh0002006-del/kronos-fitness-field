@@ -1,18 +1,20 @@
 import os
+from pathlib import Path
 import secrets
 from datetime import datetime
 from contextlib import asynccontextmanager
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
-from fastapi import FastAPI, Request, Form, Depends, HTTPException, status
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy.orm import Session
 
 from database import get_db
-import models
 import auth
+import membership_service
+import models
 
 
 SESSION_SECRET_KEY = os.getenv("SESSION_SECRET_KEY")
@@ -117,7 +119,6 @@ async def root(request: Request):
 
 @app.get("/login", response_class=HTMLResponse)
 async def member_login_page(request: Request, error: str = None, success: str = None):
-    # If already logged in, redirect
     if request.session.get("user_type") == "member":
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_302_FOUND)
     return templates.TemplateResponse(
@@ -150,7 +151,6 @@ async def member_login_submit(
             status_code=status.HTTP_401_UNAUTHORIZED
         )
 
-    # Establish session
     request.session.clear()
     request.session["csrf_token"] = secrets.token_urlsafe(32)
     request.session["user_type"] = "member"
@@ -177,11 +177,9 @@ async def member_dashboard(
         request.session.clear()
         return RedirectResponse(url="/login?error=Athlete+record+not+found", status_code=status.HTTP_302_FOUND)
 
-    # Prepare 7-day workout plans in order
     plans = db.query(models.WorkoutPlan).filter(models.WorkoutPlan.member_id == member.id).all()
     plans_dict = {p.day_of_week: p for p in plans}
 
-    # Determine current day of week (e.g., "Monday", "Tuesday", etc.)
     today_name = datetime.now().strftime("%A")
     today_workout = plans_dict.get(today_name)
 
@@ -296,6 +294,9 @@ async def admin_login_submit(
 async def admin_dashboard(
     request: Request,
     db: Session = Depends(get_db),
+    q: str = Query(""),
+    status_filter: str = Query("all", alias="status"),
+    plan: str = Query("all"),
     error: str = None,
     success: str = None
 ):
@@ -304,16 +305,27 @@ async def admin_dashboard(
         return RedirectResponse(url="/admin/login?error=Staff+command+authentication+required", status_code=status.HTTP_302_FOUND)
     admin, admin_session = admin_auth
 
-    members = db.query(models.Member).order_by(models.Member.created_at.desc()).all()
-    trainers = {m.trainer_name for m in members if m.trainer_name}
+    dashboard = membership_service.get_dashboard_data(
+        db,
+        query=q,
+        status_filter=status_filter,
+        plan_filter=plan,
+    )
 
     return templates.TemplateResponse(
         request=request,
         name="admin_dashboard.html",
         context={
             "session": {"user_type": "admin", "username": admin.username},
-            "members": members,
-            "active_trainers_count": len(trainers) if trainers else 1,
+            "members": dashboard["members"],
+            "overviews": dashboard["filtered_overviews"],
+            "plans": dashboard["plans"],
+            "stats": dashboard["stats"],
+            "upcoming_expiries": dashboard["upcoming_expiries"],
+            "plan_distribution": dashboard["plan_distribution"],
+            "filters": dashboard["filters"],
+            "today_ist": dashboard["today_ist"],
+            "active_trainers_count": dashboard["active_trainers_count"],
             "error": error,
             "success": success,
             "csrf_token": admin_session.csrf_token,
@@ -327,58 +339,198 @@ async def admin_create_member(
     full_name: str = Form(...),
     username: str = Form(...),
     password: str = Form(...),
-    trainer_name: str = Form("Floor Trainer"),
+    trainer_name: str = Form("Floor Trainer (General)"),
     has_diet_plan: bool = Form(False),
     diet_details: str = Form(None),
+    plan_code: str = Form(""),
+    joined_date: str = Form(None),
+    notes: str = Form(None),
     csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
     admin_auth = admin_auth_for_request(db, request)
     if not admin_auth:
         return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
-    if not csrf_is_valid(request, admin_auth[1].csrf_token, csrf_token):
+    admin, admin_session = admin_auth
+    if not csrf_is_valid(request, admin_session.csrf_token, csrf_token):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
 
-    clean_username = username.strip()
-    existing = db.query(models.Member).filter(models.Member.username == clean_username).first()
-    if existing:
+    form_data = await request.form()
+    workout_splits = [
+        (
+            day,
+            str(form_data.get(f"muscle_{day}", "REST & RECOVERY")),
+            str(form_data.get(f"exercises_{day}", "Rest day protocol.")),
+        )
+        for day in DAYS_OF_WEEK
+    ]
+
+    try:
+        new_member, _initial_membership = membership_service.create_member_with_membership(
+            db,
+            full_name=full_name,
+            username=username,
+            password=password,
+            trainer_name=trainer_name,
+            has_diet_plan=has_diet_plan,
+            diet_details=diet_details,
+            plan_code=plan_code,
+            joined_date_raw=joined_date,
+            workout_splits=workout_splits,
+            admin_id=admin.id,
+            notes=notes,
+        )
+    except (membership_service.DuplicateMemberError, membership_service.MembershipValidationError) as exc:
         return RedirectResponse(
-            url=f"/admin/dashboard?error=Athlete+with+Phone+{clean_username}+already+exists!",
-            status_code=status.HTTP_302_FOUND
+            url=f"/admin/dashboard?error={quote_plus(str(exc))}",
+            status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    # Create Member
-    new_member = models.Member(
-        username=clean_username,
-        full_name=full_name.strip(),
-        password_hash=auth.hash_password(password.strip()),
-        trainer_name=trainer_name.strip(),
-        has_diet_plan=has_diet_plan,
-        diet_details=diet_details.strip() if (has_diet_plan and diet_details) else None
-    )
-    db.add(new_member)
-    db.commit()
-    db.refresh(new_member)
-
-    # Read form data for all 7 days
-    form_data = await request.form()
-    for day in DAYS_OF_WEEK:
-        muscle = form_data.get(f"muscle_{day}", "REST & RECOVERY").strip()
-        exercises = form_data.get(f"exercises_{day}", "Rest day protocol.").strip()
-        
-        db.add(models.WorkoutPlan(
-            member_id=new_member.id,
-            day_of_week=day,
-            muscle_group=muscle,
-            exercise_list=exercises
-        ))
-    
-    db.commit()
-
     return RedirectResponse(
-        url=f"/admin/dashboard?success=Athlete+{new_member.full_name}+enrolled+successfully!",
-        status_code=status.HTTP_302_FOUND
+        url=f"/admin/members/{new_member.id}?success={quote_plus(f'Athlete {new_member.full_name} enrolled successfully!')}",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
+
+
+@app.get("/admin/members/{member_id}", response_class=HTMLResponse)
+async def admin_member_profile(
+    member_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    error: str = None,
+    success: str = None,
+):
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
+        return RedirectResponse(url="/admin/login?error=Staff+command+authentication+required", status_code=status.HTTP_302_FOUND)
+    admin, admin_session = admin_auth
+
+    detail = membership_service.get_member_with_history(db, member_id)
+    if detail is None:
+        return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_303_SEE_OTHER)
+
+    overview, history, plans_dict = detail
+    plans = membership_service.ensure_membership_plans(db)
+    today_ist = membership_service.today_ist()
+
+    if (Path("templates") / "admin_member_detail.html").is_file():
+        return templates.TemplateResponse(
+            request=request,
+            name="admin_member_detail.html",
+            context={
+                "session": {"user_type": "admin", "username": admin.username},
+                "member": overview.member,
+                "overview": overview,
+                "history": history,
+                "plans": plans,
+                "plans_dict": plans_dict,
+                "days_order": DAYS_OF_WEEK,
+                "today_ist": today_ist,
+                "error": error,
+                "success": success,
+                "csrf_token": admin_session.csrf_token,
+            },
+        )
+
+    # Minimal fallback until Stage 3 adds templates/admin_member_detail.html
+    return HTMLResponse(
+        f"<html><body><h1>{overview.member.full_name}</h1>"
+        f"<p>Status: {overview.status}</p>"
+        f"<p>History entries: {len(history)}</p></body></html>"
+    )
+
+
+@app.post("/admin/members/{member_id}/renew")
+async def admin_renew_member(
+    member_id: int,
+    request: Request,
+    plan_code: str = Form(""),
+    notes: str = Form(None),
+    csrf_token: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
+        return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    admin, admin_session = admin_auth
+    if not csrf_is_valid(request, admin_session.csrf_token, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
+
+    try:
+        renewed = membership_service.renew_membership(
+            db,
+            member_id=member_id,
+            plan_code=plan_code,
+            admin_id=admin.id,
+            notes=notes,
+        )
+    except membership_service.MemberNotFoundError:
+        return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_303_SEE_OTHER)
+    except (membership_service.MembershipValidationError, membership_service.MembershipRuleError) as exc:
+        return RedirectResponse(
+            url=f"/admin/members/{member_id}?error={quote_plus(str(exc))}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    msg = f"Membership updated: {renewed.start_date.strftime('%d %b %Y')} to {renewed.expiry_date.strftime('%d %b %Y')}."
+    return RedirectResponse(
+        url=f"/admin/members/{member_id}?success={quote_plus(msg)}",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@app.post("/admin/members/{member_id}/deactivate")
+async def admin_deactivate_member(
+    member_id: int,
+    request: Request,
+    csrf_token: str = Form(...),
+    next_target: str = Form("profile"),
+    db: Session = Depends(get_db),
+):
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
+        return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    _admin, admin_session = admin_auth
+    if not csrf_is_valid(request, admin_session.csrf_token, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
+
+    redirect_base = "/admin/dashboard" if next_target == "dashboard" else f"/admin/members/{member_id}"
+    try:
+        member = membership_service.deactivate_member(db, member_id=member_id)
+    except membership_service.MemberNotFoundError:
+        return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_303_SEE_OTHER)
+    except membership_service.MembershipRuleError as exc:
+        return RedirectResponse(url=f"{redirect_base}?error={quote_plus(str(exc))}", status_code=status.HTTP_303_SEE_OTHER)
+
+    msg = f"Athlete {member.full_name} deactivated. Workout and membership history preserved."
+    return RedirectResponse(url=f"{redirect_base}?success={quote_plus(msg)}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@app.post("/admin/members/{member_id}/reactivate")
+async def admin_reactivate_member(
+    member_id: int,
+    request: Request,
+    csrf_token: str = Form(...),
+    next_target: str = Form("profile"),
+    db: Session = Depends(get_db),
+):
+    admin_auth = admin_auth_for_request(db, request)
+    if not admin_auth:
+        return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
+    _admin, admin_session = admin_auth
+    if not csrf_is_valid(request, admin_session.csrf_token, csrf_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
+
+    redirect_base = "/admin/dashboard" if next_target == "dashboard" else f"/admin/members/{member_id}"
+    try:
+        member = membership_service.reactivate_member(db, member_id=member_id)
+    except membership_service.MemberNotFoundError:
+        return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_303_SEE_OTHER)
+    except membership_service.MembershipRuleError as exc:
+        return RedirectResponse(url=f"{redirect_base}?error={quote_plus(str(exc))}", status_code=status.HTTP_303_SEE_OTHER)
+
+    msg = f"Athlete {member.full_name} reactivated."
+    return RedirectResponse(url=f"{redirect_base}?success={quote_plus(msg)}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @app.get("/admin/members/{member_id}/edit", response_class=HTMLResponse)
@@ -423,9 +575,11 @@ async def admin_edit_member_submit(
     full_name: str = Form(...),
     username: str = Form(...),
     password: str = Form(None),
-    trainer_name: str = Form("Floor Trainer"),
+    trainer_name: str = Form("Floor Trainer (General)"),
     has_diet_plan: bool = Form(False),
     diet_details: str = Form(None),
+    joined_date: str = Form(None),
+    notes: str = Form(None),
     csrf_token: str = Form(...),
     db: Session = Depends(get_db)
 ):
@@ -437,57 +591,82 @@ async def admin_edit_member_submit(
 
     member = db.query(models.Member).filter(models.Member.id == member_id).first()
     if not member:
-        return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_302_FOUND)
+        return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_303_SEE_OTHER)
 
-    clean_username = username.strip()
-    # Check if username changed and conflicts with another member
-    if clean_username != member.username:
-        clash = db.query(models.Member).filter(models.Member.username == clean_username, models.Member.id != member.id).first()
+    try:
+        clean_name, clean_phone, clean_trainer, clean_password = membership_service.validate_member_fields(
+            full_name=full_name,
+            username=username,
+            trainer_name=trainer_name,
+            password=password,
+            password_required=False,
+        )
+        parsed_joined = (
+            membership_service.parse_iso_date(joined_date)
+            if (joined_date is not None and joined_date.strip())
+            else member.joined_date
+        )
+    except membership_service.MembershipValidationError as exc:
+        return RedirectResponse(
+            url=f"/admin/members/{member.id}/edit?error={quote_plus(str(exc))}",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
+    if clean_phone != member.username:
+        clash = (
+            db.query(models.Member)
+            .filter(models.Member.username == clean_phone, models.Member.id != member.id)
+            .first()
+        )
         if clash:
             return RedirectResponse(
-                url=f"/admin/members/{member.id}/edit?error=Phone+{clean_username}+is+already+registered+to+another+member!",
-                status_code=status.HTTP_302_FOUND
+                url=f"/admin/members/{member.id}/edit?error={quote_plus(f'Phone {clean_phone} is already registered to another member!')}",
+                status_code=status.HTTP_303_SEE_OTHER,
             )
-        member.username = clean_username
 
-    member.full_name = full_name.strip()
-    member.trainer_name = trainer_name.strip()
-    member.has_diet_plan = has_diet_plan
-    member.diet_details = diet_details.strip() if (has_diet_plan and diet_details) else None
-
-    # Update password if entered
-    if password and password.strip():
-        member.password_hash = auth.hash_password(password.strip())
-
-    # Update 7-day workout plans
     form_data = await request.form()
-    existing_plans = {p.day_of_week: p for p in member.workout_plans}
+    try:
+        member.username = clean_phone
+        member.full_name = clean_name
+        member.trainer_name = clean_trainer
+        member.has_diet_plan = bool(has_diet_plan)
+        member.diet_details = diet_details.strip() if (has_diet_plan and diet_details and diet_details.strip()) else None
+        member.joined_date = parsed_joined
+        if notes is not None:
+            member.notes = notes.strip() or None
 
-    for day in DAYS_OF_WEEK:
-        muscle = form_data.get(f"muscle_{day}", "REST & RECOVERY").strip()
-        exercises = form_data.get(f"exercises_{day}", "Rest day.").strip()
+        if clean_password:
+            member.password_hash = auth.hash_password(clean_password)
 
-        if day in existing_plans:
-            existing_plans[day].muscle_group = muscle
-            existing_plans[day].exercise_list = exercises
-        else:
-            db.add(models.WorkoutPlan(
-                member_id=member.id,
-                day_of_week=day,
-                muscle_group=muscle,
-                exercise_list=exercises
-            ))
+        existing_plans = {p.day_of_week: p for p in member.workout_plans}
+        for day in DAYS_OF_WEEK:
+            muscle = str(form_data.get(f"muscle_{day}", "REST & RECOVERY")).strip()[:100]
+            exercises = str(form_data.get(f"exercises_{day}", "Rest day.")).strip()
 
-    db.commit()
+            if day in existing_plans:
+                existing_plans[day].muscle_group = muscle
+                existing_plans[day].exercise_list = exercises
+            else:
+                db.add(models.WorkoutPlan(
+                    member_id=member.id,
+                    day_of_week=day,
+                    muscle_group=muscle,
+                    exercise_list=exercises
+                ))
+
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     return RedirectResponse(
-        url=f"/admin/dashboard?success=Dossier+for+{member.full_name}+updated+successfully!",
-        status_code=status.HTTP_302_FOUND
+        url=f"/admin/members/{member.id}?success={quote_plus(f'Dossier for {member.full_name} updated successfully!')}",
+        status_code=status.HTTP_303_SEE_OTHER,
     )
 
 
 @app.post("/admin/members/{member_id}/delete")
-async def admin_delete_member(
+async def admin_delete_member_disabled(
     member_id: int,
     request: Request,
     csrf_token: str = Form(...),
@@ -498,18 +677,10 @@ async def admin_delete_member(
         return RedirectResponse(url="/admin/login", status_code=status.HTTP_302_FOUND)
     if not csrf_is_valid(request, admin_auth[1].csrf_token, csrf_token):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request rejected")
-
-    member = db.query(models.Member).filter(models.Member.id == member_id).first()
-    if member:
-        name = member.full_name
-        db.delete(member)
-        db.commit()
-        return RedirectResponse(
-            url=f"/admin/dashboard?success=Athlete+{name}+erased+from+roster.",
-            status_code=status.HTTP_302_FOUND
-        )
-
-    return RedirectResponse(url="/admin/dashboard?error=Athlete+not+found", status_code=status.HTTP_302_FOUND)
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Hard deletion is disabled to protect membership history. Deactivate the member instead.",
+    )
 
 
 @app.post("/admin/logout")

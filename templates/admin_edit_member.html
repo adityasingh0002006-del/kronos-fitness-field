@@ -23,24 +23,29 @@
           EDITING: <span class="text-yellow-400">{{ member.full_name }}</span>
         </h1>
         <p class="text-xs font-tactical text-zinc-400 mt-1">
-          UPDATE PROFILE, ASSIGNED COACH, NUTRITION TARGETS, AND 7-DAY WORKOUT SPLIT.
+          UPDATE PROFILE, JOINING DATE, NOTES, COACH, NUTRITION TARGETS &amp; 7-DAY SPLIT (MEMBERSHIP HISTORY IS PRESERVED).
         </p>
       </div>
 
-      <a href="/admin/dashboard" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-4 py-2 text-xs font-stencil tracking-wider uppercase transition inline-flex items-center gap-1.5 self-start">
-        &larr; BACK TO ROSTER
-      </a>
+      <div class="flex flex-wrap items-center gap-2 self-start">
+        <a href="/admin/members/{{ member.id }}" class="bg-yellow-400 hover:bg-yellow-300 text-black px-4 py-2 text-xs font-stencil font-bold tracking-wider uppercase transition inline-flex items-center gap-1.5">
+          &larr; BACK TO PROFILE
+        </a>
+        <a href="/admin/dashboard" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-4 py-2 text-xs font-stencil tracking-wider uppercase transition inline-flex items-center gap-1.5">
+          ROSTER
+        </a>
+      </div>
     </div>
   </div>
 
   <!-- Edit Form -->
   <form action="/admin/members/{{ member.id }}/edit" method="POST" class="gritty-card p-6 sm:p-8 border border-zinc-800 space-y-8">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    
+
     <!-- Section 1: Profile & Credentials -->
     <div>
       <div class="text-xs font-stencil text-yellow-400 tracking-wider uppercase mb-4 flex items-center gap-2 border-b border-zinc-800 pb-2">
-        <i class="fa-solid fa-id-card"></i> 1. ATHLETE PROFILE & COACH ASSIGNMENT
+        <i class="fa-solid fa-id-card"></i> 1. ATHLETE PROFILE &amp; COACH ASSIGNMENT
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -48,11 +53,13 @@
           <label class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-1">
             Full Name <span class="text-red-500">*</span>
           </label>
-          <input 
-            type="text" 
-            name="full_name" 
-            required 
-            value="{{ member.full_name }}" 
+          <input
+            type="text"
+            name="full_name"
+            required
+            minlength="2"
+            maxlength="100"
+            value="{{ member.full_name }}"
             class="w-full bg-zinc-950 border border-zinc-700 text-sm font-tactical px-3.5 py-2.5 text-white focus:outline-none focus:border-yellow-400"
           >
         </div>
@@ -61,11 +68,13 @@
           <label class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-1">
             Phone Number (Login Username) <span class="text-yellow-400">*</span>
           </label>
-          <input 
-            type="text" 
-            name="username" 
-            required 
-            value="{{ member.username }}" 
+          <input
+            type="text"
+            name="username"
+            required
+            pattern="[0-9]{10}"
+            title="10-digit mobile number"
+            value="{{ member.username }}"
             class="w-full bg-zinc-950 border border-zinc-700 text-sm font-tactical px-3.5 py-2.5 text-white focus:outline-none focus:border-yellow-400"
           >
         </div>
@@ -74,13 +83,22 @@
           <label class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-1">
             Assigned Personal Trainer
           </label>
-          <select 
-            name="trainer_name" 
+          {% set known_trainers = [
+            'Coach Vikram (Head Strength)',
+            'Coach Raghav (Powerlifting)',
+            'Coach Simran (Functional & HIIT)',
+            'Floor Trainer (General)'
+          ] %}
+          <select
+            name="trainer_name"
             class="w-full bg-zinc-950 border border-zinc-700 text-sm font-tactical px-3.5 py-2.5 text-white focus:outline-none focus:border-yellow-400"
           >
+            {% if member.trainer_name and member.trainer_name not in known_trainers %}
+            <option value="{{ member.trainer_name }}" selected>{{ member.trainer_name }}</option>
+            {% endif %}
             <option value="Coach Vikram (Head Strength)" {% if member.trainer_name == 'Coach Vikram (Head Strength)' %}selected{% endif %}>Coach Vikram (Head Strength)</option>
             <option value="Coach Raghav (Powerlifting)" {% if member.trainer_name == 'Coach Raghav (Powerlifting)' %}selected{% endif %}>Coach Raghav (Powerlifting)</option>
-            <option value="Coach Simran (Functional & HIIT)" {% if member.trainer_name == 'Coach Simran (Functional & HIIT)' %}selected{% endif %}>Coach Simran (Functional & HIIT)</option>
+            <option value="Coach Simran (Functional & HIIT)" {% if member.trainer_name == 'Coach Simran (Functional & HIIT)' %}selected{% endif %}>Coach Simran (Functional &amp; HIIT)</option>
             <option value="Floor Trainer (General)" {% if member.trainer_name == 'Floor Trainer (General)' %}selected{% endif %}>Floor Trainer (General)</option>
           </select>
         </div>
@@ -89,10 +107,36 @@
           <label class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-1">
             Reset Password / Key (Leave empty to keep unchanged)
           </label>
-          <input 
-            type="text" 
-            name="password" 
-            placeholder="Type new password to override..." 
+          <input
+            type="text"
+            name="password"
+            minlength="6"
+            placeholder="Type new password (6+ chars) to override..."
+            class="w-full bg-zinc-950 border border-zinc-700 text-sm font-tactical px-3.5 py-2.5 text-white focus:outline-none focus:border-yellow-400"
+          >
+        </div>
+
+        <div>
+          <label class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-1">
+            Joining Date (IST)
+          </label>
+          <input
+            type="date"
+            name="joined_date"
+            value="{{ member.joined_date.isoformat() if member.joined_date else '' }}"
+            class="w-full bg-zinc-950 border border-zinc-700 text-sm font-tactical px-3.5 py-2.5 text-white focus:outline-none focus:border-yellow-400"
+          >
+        </div>
+
+        <div>
+          <label class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-1">
+            Admin Notes
+          </label>
+          <input
+            type="text"
+            name="notes"
+            value="{{ member.notes or '' }}"
+            placeholder="Optional profile or coaching notes..."
             class="w-full bg-zinc-950 border border-zinc-700 text-sm font-tactical px-3.5 py-2.5 text-white focus:outline-none focus:border-yellow-400"
           >
         </div>
@@ -103,15 +147,15 @@
     <div class="border-t border-zinc-800 pt-6">
       <div class="flex items-center justify-between mb-4 border-b border-zinc-800 pb-2">
         <div class="text-xs font-stencil text-yellow-400 tracking-wider uppercase flex items-center gap-2">
-          <i class="fa-solid fa-utensils"></i> 2. FUEL & NUTRITION PROTOCOL
+          <i class="fa-solid fa-utensils"></i> 2. FUEL &amp; NUTRITION PROTOCOL
         </div>
 
         <label class="inline-flex items-center gap-2 cursor-pointer bg-zinc-900 border border-zinc-700 px-3 py-1.5 hover:border-yellow-400 transition">
-          <input 
-            type="checkbox" 
-            id="has_diet_plan" 
-            name="has_diet_plan" 
-            value="true" 
+          <input
+            type="checkbox"
+            id="has_diet_plan"
+            name="has_diet_plan"
+            value="true"
             {% if member.has_diet_plan %}checked{% endif %}
             onchange="toggleDietTextarea(this.checked)"
             class="w-4 h-4 accent-yellow-400 rounded-none cursor-pointer"
@@ -123,18 +167,18 @@
       <div id="dietContainer" class="{% if not member.has_diet_plan %}hidden{% endif %} space-y-2">
         <div class="flex items-center justify-between text-[11px] font-tactical text-zinc-400">
           <span>Target calories, macronutrients, meal timings, and hydration instructions:</span>
-          <button 
-            type="button" 
-            onclick="loadDietTemplate()" 
+          <button
+            type="button"
+            onclick="loadDietTemplate()"
             class="text-yellow-400 hover:underline"
           >
             + Load High-Protein Bulk Preset
           </button>
         </div>
-        <textarea 
-          id="diet_details" 
-          name="diet_details" 
-          rows="5" 
+        <textarea
+          id="diet_details"
+          name="diet_details"
+          rows="5"
           placeholder="Customized nutrition targets..."
           class="w-full bg-zinc-950 border border-zinc-700 text-xs font-mono p-3 text-zinc-200 focus:outline-none focus:border-yellow-400 leading-relaxed"
         >{{ member.diet_details or '' }}</textarea>
@@ -165,9 +209,9 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label class="block text-[10px] font-tactical text-zinc-400 uppercase mb-1">Target Muscle Group</label>
-                <input 
-                  type="text" 
-                  name="muscle_{{ d }}" 
+                <input
+                  type="text"
+                  name="muscle_{{ d }}"
                   value="{{ plan.muscle_group if plan and plan.muscle_group else 'REST & RECOVERY' }}"
                   class="w-full bg-zinc-900 border border-zinc-700 text-xs font-tactical px-3 py-2 text-white focus:outline-none focus:border-yellow-400"
                 >
@@ -175,9 +219,9 @@
 
               <div class="md:col-span-2">
                 <label class="block text-[10px] font-tactical text-zinc-400 uppercase mb-1">Exercise Protocol (Sets, Reps, Weights)</label>
-                <textarea 
-                  name="exercises_{{ d }}" 
-                  rows="3" 
+                <textarea
+                  name="exercises_{{ d }}"
+                  rows="3"
                   class="w-full bg-zinc-900 border border-zinc-700 text-xs font-mono p-2.5 text-zinc-200 focus:outline-none focus:border-yellow-400 leading-normal"
                 >{{ plan.exercise_list if plan and plan.exercise_list else 'Rest Day - Mobility and hydration.' }}</textarea>
               </div>
@@ -189,15 +233,15 @@
 
     <!-- Submit / Cancel -->
     <div class="border-t border-zinc-800 pt-6 flex items-center justify-between">
-      <a 
-        href="/admin/dashboard" 
+      <a
+        href="/admin/members/{{ member.id }}"
         class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-5 py-3 font-stencil text-xs tracking-wider uppercase transition"
       >
-        CANCEL & RETURN
+        CANCEL &amp; RETURN
       </a>
 
-      <button 
-        type="submit" 
+      <button
+        type="submit"
         class="bg-yellow-400 hover:bg-yellow-300 text-black font-stencil font-black text-sm px-8 py-3.5 tracking-wider uppercase transition-all shadow-lg shadow-yellow-400/20 flex items-center gap-2"
       >
         <i class="fa-solid fa-floppy-disk"></i> SAVE ATHLETE CHANGES
