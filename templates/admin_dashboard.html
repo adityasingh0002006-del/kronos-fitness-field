@@ -167,6 +167,7 @@
                 </a>
                 
                 <form action="/admin/members/{{ m.id }}/delete" method="POST" onsubmit="return confirm('WARNING: Are you sure you want to completely erase athlete {{ m.full_name }} ({{ m.username }}) and their workout schedule?');" class="inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <button 
                     type="submit" 
                     class="bg-red-950/40 hover:bg-red-600 text-red-400 hover:text-white border border-red-800/40 px-3 py-1.5 font-stencil tracking-wider transition inline-flex items-center gap-1"
@@ -231,6 +232,7 @@
 
       <!-- Enrollment Form -->
       <form action="/admin/members/new" method="POST" class="p-6 space-y-6">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         
         <!-- Section 1: Member Credentials & Trainer -->
         <div>

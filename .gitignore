@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+/kronos.db.pre-*.bak
 
 # debug
 npm-debug.log*
@@ -40,3 +41,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local database and backups
+kronos.db
+*.db-journal
+*.bak

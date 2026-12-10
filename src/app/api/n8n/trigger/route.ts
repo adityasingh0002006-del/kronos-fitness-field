@@ -7,16 +7,29 @@ interface TriggerRequestBody {
   payload?: Record<string, unknown>;
 }
 
+function isSameOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).origin.toLowerCase() === req.nextUrl.origin.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
+    if (!isSameOrigin(req)) return NextResponse.json({ ok: false, message: "Request rejected" }, { status: 403 });
     const body = (await req.json()) as TriggerRequestBody;
-    const event = body.event || "unknown";
+    const event = typeof body.event === "string" ? body.event : "unknown";
+    const publicTrialEvent = event === "trial_requested";
+    if (!publicTrialEvent) return NextResponse.json({ ok: false, message: "Admin webhook events are handled by the local FastAPI dashboard." }, { status: 410 });
     const envFallback =
       event === "trial_requested"
         ? process.env.N8N_LEAD_WEBHOOK_URL || process.env.N8N_WEBHOOK_URL
         : process.env.N8N_WEBHOOK_URL;
 
-    const targetUrl = (body.webhookUrl || envFallback || "").trim();
+    const targetUrl = (publicTrialEvent ? envFallback || "" : body.webhookUrl || envFallback || "").trim();
 
     if (!targetUrl) {
       return NextResponse.json({
@@ -39,7 +52,7 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           status: "error",
-          targetUrl,
+          targetUrl: publicTrialEvent ? "configured" : targetUrl,
           responseText: "Invalid n8n Webhook URL. Must start with http:// or https://",
         },
         { status: 400 }
@@ -51,7 +64,7 @@ export async function POST(req: NextRequest) {
       "X-Kronos-Event": event,
     };
 
-    const secret = (body.authSecret || process.env.N8N_WEBHOOK_SECRET || "").trim();
+    const secret = (publicTrialEvent ? process.env.N8N_WEBHOOK_SECRET || "" : body.authSecret || process.env.N8N_WEBHOOK_SECRET || "").trim();
     if (secret) {
       headers["X-Kronos-Secret"] = secret;
     }
@@ -69,8 +82,10 @@ export async function POST(req: NextRequest) {
       ok: n8nResponse.ok,
       status: n8nResponse.ok ? "success" : "error",
       httpStatus: n8nResponse.status,
-      targetUrl: parsedUrl.toString(),
-      responseText: responseText.slice(0, 600),
+      targetUrl: publicTrialEvent ? "configured" : parsedUrl.toString(),
+      responseText: publicTrialEvent
+        ? n8nResponse.ok ? "Trial request received." : "Trial request could not be delivered."
+        : responseText.slice(0, 600),
     });
   } catch (error) {
     return NextResponse.json(

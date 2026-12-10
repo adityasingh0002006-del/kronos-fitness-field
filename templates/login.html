@@ -27,6 +27,7 @@
 
     <!-- Login Form -->
     <form action="/login" method="POST" class="space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div>
         <label for="username" class="block text-xs font-tactical text-zinc-300 uppercase tracking-wider mb-2 flex items-center justify-between">
           <span><i class="fa-solid fa-id-card text-yellow-400 mr-1.5"></i> Athlete ID / Phone</span>
